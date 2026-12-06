@@ -139,6 +139,11 @@ export const useCanvasStore = create<CanvasState>()(
       }),
       updateObject: (id, patch) => get().updateObjects([{ id, patch }]),
       updateObjects: (updates) => set((state) => {
+                const hasMatchingObject = updates.some((update) =>
+          state.objects.some((object) => object.id === update.id)
+        );
+
+        if (!hasMatchingObject) return state;
         const objects = state.objects.map((object) => {
           const update = updates.find((candidate) => candidate.id === object.id);
           return update ? { ...object, ...update.patch } : object;
