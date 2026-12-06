@@ -1,198 +1,330 @@
 # Local Development
 
-**Status:** Proposed  
+**Status:** Partially Implemented  
 **Audience:** All contributors  
-**Last Reviewed:** 2024-01-15
+**Last Reviewed:** 2026-12-06
 
-> The application is not yet implemented. This document describes the intended local development setup for when implementation begins.
+> This guide describes the currently available frontend and backend development setup. Some features and integrations are still under development. The frontend currently supports local mock mode.
 
 ---
 
 ## Prerequisites
 
 | Tool | Version | Purpose |
-|------|---------|---------|
-| Node.js | ≥ 20 LTS | Frontend build, tooling |
-| pnpm | ≥ 8 | Package manager (preferred over npm/yarn) |
-| Rust | ≥ 1.75 (stable) | Backend API |
-| Docker Desktop | Latest | PostgreSQL + Redis via Docker Compose |
-| Git | ≥ 2.40 | Version control |
+|---|---|---|
+| Node.js | 20 LTS or later | Frontend development |
+| pnpm | 8 or later | Package management |
+| Rust | 1.75 or later (stable) | Backend development |
+| Docker Desktop | Latest | PostgreSQL and Redis |
+| Git | 2.40 or later | Version control |
 
-**Optional but recommended:**
-- `cargo-watch` — auto-rebuild Rust on file changes (`cargo install cargo-watch`)
-- `sqlx-cli` — database migrations (`cargo install sqlx-cli`)
-- VS Code with extensions: Rust Analyzer, ESLint, Prettier, Tailwind CSS IntelliSense
+**Optional:**
+- `sqlx-cli` — for manually running database migrations.
+- VS Code with Rust Analyzer and Tailwind CSS IntelliSense.
 
 ---
 
 ## Quick Start
 
+### 1. Clone the repository
+
 ```bash
-# 1. Clone the repository
 git clone https://github.com/KanishJebaMathewM/Codrawithm.git
 cd Codrawithm
-
-# 2. Install Node dependencies
-pnpm install
-
-# 3. Copy environment files
-cp apps/web/.env.example apps/web/.env.local
-cp apps/api/.env.example apps/api/.env
-
-# 4. Start infrastructure (PostgreSQL + Redis)
-docker compose up -d
-
-# 5. Run database migrations
-cd apps/api && sqlx migrate run
-
-# 6. Start the backend (in one terminal)
-cd apps/api && cargo watch -x run
-
-# 7. Start the frontend (in another terminal)
-cd apps/web && pnpm dev
 ```
 
-Open http://localhost:5173 in your browser.
+### 2. Install dependencies
+
+Run from the repository root:
+
+```bash
+pnpm install
+```
+
+### 3. Configure the frontend
+
+Copy the example environment file:
+
+```bash
+cp apps/web/.env.example apps/web/.env.local
+```
+
+The frontend currently runs in local mock mode. The `VITE_API_URL` and `VITE_WS_URL` variables are reserved for future backend integration and do not indicate an active backend connection.
+
+### 4. Configure the backend
+
+Create a file named `apps/api/.env` and add:
+
+```env
+PORT=3002
+HOST=0.0.0.0
+DATABASE_URL=postgres://codrawithm:devpassword@localhost:5432/codrawithm_dev
+REDIS_URL=redis://localhost:6379
+JWT_SECRET=local-dev-jwt-secret-key-32-chars-long
+JWT_EXPIRES_IN=900
+CORS_ORIGIN=http://localhost:3000
+```
+
+These values are for local development only. Never commit environment files or production secrets.
+
+### 5. Start infrastructure
+
+From the repository root:
+
+```bash
+docker compose up -d
+```
+
+Check the service status:
+
+```bash
+docker compose ps
+```
+
+The Docker Compose configuration starts PostgreSQL and Redis with persistent data volumes and health checks.
+
+### 6. Start the backend
+
+Open a terminal:
+
+```bash
+cd apps/api
+cargo run
+```
+
+The backend API runs at:
+
+`http://127.0.0.1:3002`
+
+Database migrations run automatically during backend startup. To run them manually, install SQLx CLI and execute:
+
+```bash
+sqlx migrate run
+```
+
+### 7. Start the frontend
+
+Open another terminal at the repository root:
+
+```bash
+pnpm --filter @codrawithm/web dev
+```
+
+Open the frontend at:
+
+`http://localhost:3000`
 
 ---
 
 ## Repository Structure
 
-```
+```text
 Codrawithm/
 ├── apps/
-│   ├── web/                 # React + TypeScript frontend (Vite)
+│   ├── web/                 # React + TypeScript frontend
 │   └── api/                 # Rust + Axum backend
-├── packages/
-│   ├── canvas-core/         # Canvas engine (shared library)
-│   ├── plugin-sdk/          # Plugin SDK (shipped to plugin developers)
-│   └── shared-types/        # Shared TypeScript types
-├── docs/                    # All documentation (you are here)
-├── docker-compose.yml       # Local infrastructure
-├── docker-compose.prod.yml  # Production compose (reference)
-└── Makefile                 # Common development commands
+├── packages/                # Shared packages
+├── docs/                    # Project documentation
+├── docker-compose.yml       # Local infrastructure configuration
+├── pnpm-workspace.yaml      # pnpm workspace configuration
+└── pnpm-lock.yaml           # Dependency lockfile
 ```
 
-See [repository-structure.md](../engineering/repository-structure.md) for full details.
+For more details, see the [Repository Structure](../engineering/repository-structure.md) documentation.
 
 ---
 
 ## Docker Compose Services
 
-```yaml
-# docker-compose.yml (planned)
-services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: codrawithm_dev
-      POSTGRES_USER: codrawithm
-      POSTGRES_PASSWORD: devpassword
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
+The root `docker-compose.yml` configures:
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
+| Service | Image | Port | Purpose |
+|---|---|---|---|
+| PostgreSQL | `postgres:16-alpine` | 5432 | Database |
+| Redis | `redis:7-alpine` | 6379 | Cache and related services |
 
-volumes:
-  postgres_data:
+Both services use persistent Docker volumes and health checks.
+
+**Start services:**
+
+```bash
+docker compose up -d
 ```
 
-Start: `docker compose up -d`  
-Stop: `docker compose down`  
-Reset data: `docker compose down -v`
+**Check service status:**
+
+```bash
+docker compose ps
+```
+
+**Stop services:**
+
+```bash
+docker compose down
+```
+
+**Remove services and stored volume data:**
+
+```bash
+docker compose down -v
+```
+
+Warning: The last command deletes the persistent database and Redis volume data.
 
 ---
 
-## Environment Variables
+## Environment Configuration
 
-See [environment-configuration.md](./environment-configuration.md) for the full reference.
+### Frontend
 
-Minimum required for local development:
+Environment file:
 
-**`apps/web/.env.local`**
-```bash
+`apps/web/.env.local`
+
+Example configuration:
+
+```env
 VITE_API_URL=http://localhost:3000
 VITE_WS_URL=ws://localhost:3000
 ```
 
-**`apps/api/.env`**
-```bash
-DATABASE_URL=postgres://codrawithm:devpassword@localhost:5432/codrawithm_dev
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=local-dev-secret-change-in-production
-PORT=3000
-RUST_LOG=debug
-```
+These variables are reserved for future backend integration. The initial frontend milestone runs in local mock mode.
+
+### Backend
+
+Environment file:
+
+`apps/api/.env`
+
+| Variable | Purpose |
+|---|---|
+| `PORT` | Backend server port |
+| `HOST` | Backend host address |
+| `DATABASE_URL` | PostgreSQL connection URL |
+| `REDIS_URL` | Redis connection URL |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRES_IN` | JWT expiration duration |
+| `CORS_ORIGIN` | Allowed frontend origin |
+
+For additional details, see [Environment Configuration](environment-configuration.md).
 
 ---
 
 ## Running Tests
 
+Run frontend checks from the repository root:
+
+**Type checking:**
+
 ```bash
-# Frontend unit tests
-cd apps/web && pnpm test
+pnpm --filter @codrawithm/web typecheck
+```
 
-# Frontend e2e tests (requires running dev server)
-cd apps/web && pnpm test:e2e
+**Frontend unit tests:**
 
-# Backend unit + integration tests
-cd apps/api && cargo test
+```bash
+pnpm --filter @codrawithm/web test
+```
 
-# All tests from root
-make test
+**Frontend end-to-end tests:**
+
+```bash
+pnpm --filter @codrawithm/web test:e2e
+```
+
+**Frontend production build:**
+
+```bash
+pnpm --filter @codrawithm/web build
+```
+
+Run backend tests:
+
+```bash
+cd apps/api
+cargo test
 ```
 
 ---
 
-## Common Makefile Commands
+## Common Development Commands
 
-```makefile
-make dev          # Start frontend + backend in watch mode
-make test         # Run all tests
-make lint         # Lint frontend (ESLint) + backend (clippy)
-make format       # Format frontend (Prettier) + backend (rustfmt)
-make db-migrate   # Run pending database migrations
-make db-reset     # Drop and recreate database, run migrations
-make build        # Production build (frontend + backend)
-```
+| Command | Purpose |
+|---|---|
+| `pnpm --filter @codrawithm/web dev` | Start frontend development server |
+| `pnpm --filter @codrawithm/web build` | Build frontend |
+| `pnpm --filter @codrawithm/web typecheck` | Check TypeScript types |
+| `pnpm --filter @codrawithm/web test` | Run frontend unit tests |
+| `pnpm --filter @codrawithm/web test:e2e` | Run frontend end-to-end tests |
+| `cargo run` | Start backend |
+| `cargo test` | Run backend tests |
+| `sqlx migrate run` | Run database migrations manually |
 
 ---
 
 ## Troubleshooting
 
-**Port already in use:**
-```bash
-# Find what's on port 5432
-netstat -ano | findstr :5432   # Windows
-lsof -i :5432                  # macOS/Linux
+### Port already in use
+
+On Windows:
+
+```powershell
+netstat -ano | findstr :3000
 ```
 
-**Database connection refused:**
-- Ensure Docker Desktop is running
-- Run `docker compose ps` to check container status
-- Run `docker compose logs postgres` for database errors
+On macOS/Linux:
 
-**Rust build fails:**
-- Ensure Rust stable is installed: `rustup show`
-- Update Rust: `rustup update stable`
-- Clear build cache: `cargo clean`
-
-**pnpm not found:**
 ```bash
-npm install -g pnpm
+lsof -i :3000
+```
+
+Replace `3000` with the port you want to check.
+
+### Database connection refused
+
+- Ensure Docker Desktop is running.
+- Run `docker compose ps` to check container status.
+- Check the PostgreSQL connection URL in `apps/api/.env`.
+- View database logs using:
+
+```bash
+docker compose logs postgres
+```
+
+### Rust build fails
+
+Check the installed Rust version:
+
+```bash
+rustup show
+```
+
+Update the stable toolchain:
+
+```bash
+rustup update stable
+```
+
+### pnpm not found
+
+Enable Corepack if available:
+
+```bash
+corepack enable
+```
+
+Verify the installation:
+
+```bash
+pnpm --version
 ```
 
 ---
 
 ## Related Documents
 
-- [Environment Configuration](./environment-configuration.md)
-- [Database Migrations](./database-migrations.md)
+- [Environment Configuration](environment-configuration.md)
+- [Database Migrations](database-migrations.md)
 - [Repository Structure](../engineering/repository-structure.md)
 - [Coding Standards](../engineering/coding-standards.md)
 - [Contributing Guide](../community/contribution-guide.md)
