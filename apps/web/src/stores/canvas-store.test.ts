@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useCanvasStore } from './canvas-store';
 import type { CanvasObject } from '../types';
 
@@ -67,5 +67,19 @@ describe('local canvas documents and history', () => {
     expect(state.past).toBe(past);
     expect(state.future).toBe(future);
     expect(state.saveState).toBe('saved');
+  });
+
+  it('does not write to localStorage when no object matches', () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+
+    try {
+      useCanvasStore.getState().updateObjects([
+        { id: 'missing-object', patch: { x: 100 } },
+      ]);
+
+      expect(setItemSpy).not.toHaveBeenCalled();
+    } finally {
+      setItemSpy.mockRestore();
+    }
   });
 });
