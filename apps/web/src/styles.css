@@ -386,6 +386,27 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   white-space: nowrap;
 }
 
+/* Board Rename Input */
+.board-name-input {
+  width: 160px;
+  min-width: 80px;
+  max-width: 180px;
+  padding: 3px 5px;
+  border: 1px solid #c7d2fe;
+  border-radius: 4px;
+  outline: none;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13px;
+  font-weight: 600;
+  box-sizing: border-box;
+}
+
+.board-name-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.12);
+}
+
 .board-switcher-trigger svg {
   color: #94a3b8;
 }
